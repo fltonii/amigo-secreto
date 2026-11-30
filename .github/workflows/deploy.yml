@@ -31,6 +31,10 @@ jobs:
       - run: pnpm verificar
       - run: pnpm test
       - run: pnpm build
+        env:
+          # URL do Worker de api/ (ex.: https://amigo-secreto-api.<conta>.workers.dev), sem barra no fim.
+          # Vazio: o site não registra quem abriu e o painel aparece como "não configurado".
+          VITE_API_URL: ''
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

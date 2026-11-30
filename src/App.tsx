@@ -11,11 +11,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { EVENTS, findEvent, type EventDef } from '@/events'
+import { EVENTS, findEvent, PAINEL_ID, type EventDef } from '@/events'
 import { pairsFor } from '@/events/pairs'
 import type { Pairs } from '@/lib/draw'
 import { eventIdFromPath } from '@/lib/route'
 import { clearPerson, loadPerson, savePerson } from '@/lib/storage'
+import { registrarAbertura } from '@/lib/track'
+import PainelPage from '@/PainelPage'
 
 const BASE = import.meta.env.BASE_URL
 const SITE_NAME = 'Amigo Secreto'
@@ -23,15 +25,24 @@ const SITE_NAME = 'Amigo Secreto'
 // Sem roteador: cada evento tem a própria página em `<base><id>/` (o build gera uma cópia do index.html para cada um).
 export default function App() {
   const eventId = eventIdFromPath(window.location.pathname, BASE)
-  const event = eventId ? findEvent(eventId) : undefined
+  const isPainel = eventId === PAINEL_ID
+  const event = eventId && !isPainel ? findEvent(eventId) : undefined
   const pairs = event ? pairsFor(event.id) : null
 
-  const title = eventId === '' ? SITE_NAME : event ? `${SITE_NAME}: ${event.name}` : `Evento não encontrado · ${SITE_NAME}`
+  const title =
+    eventId === ''
+      ? SITE_NAME
+      : isPainel
+        ? `Painel · ${SITE_NAME}`
+        : event
+          ? `${SITE_NAME}: ${event.name}`
+          : `Evento não encontrado · ${SITE_NAME}`
   useEffect(() => {
     document.title = title
   }, [title])
 
   if (eventId === '') return <EventList />
+  if (isPainel) return <PainelPage />
   if (!event) return <NotFound message="Não encontramos esse evento. Confira o link ou escolha na lista." />
   if (!pairs) return <NotFound message="O sorteio deste evento ainda não foi feito." />
   return <EventPage event={event} pairs={pairs} />
@@ -335,6 +346,15 @@ function RevealScreen({
   drawn: string
   onDone: () => void
 }) {
+  // Registra uma vez por tela de resultado (o ref evita o segundo disparo do StrictMode em dev).
+  const tracked = useRef<string | null>(null)
+  useEffect(() => {
+    const key = `${event.id}:${person}`
+    if (tracked.current === key) return
+    tracked.current = key
+    registrarAbertura(event.id, person)
+  }, [event.id, person])
+
   return (
     <>
       <Title event={event} />

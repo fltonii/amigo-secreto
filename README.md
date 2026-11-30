@@ -12,13 +12,14 @@ confirma e vê quem tirou. O site lembra a pessoa em cada celular, separadamente
 Tudo fica em `src/events/`:
 
 - `<id>.ts`: o evento (`id`, `name`, `participants`, `priceLimit`). O `id` vai na URL: só letras
-  minúsculas, números e hífen (ex.: `familia-tonial-2026`). Não use `assets`: esse nome é reservado
-  para os arquivos do site. A ordem de `participants` é a ordem na tela.
+  minúsculas, números e hífen (ex.: `familia-tonial-2026`). Não use `assets` nem `painel`: esses nomes são
+  reservados (arquivos do site e painel do dono). A ordem de `participants` é a ordem na tela.
 - `<id>.pairs.generated.ts`: o sorteio desse evento, gerado por `pnpm sortear <id>`. Fica em base64
   só para não ficar legível de cara no código-fonte; não é segredo de verdade. Não edite à mão.
 - `index.ts`: a lista de eventos, na ordem em que aparecem na página inicial.
 
-O `pnpm build` gera uma página `dist/<id>/index.html` para cada evento (e um `dist/404.html` de reserva).
+O `pnpm build` gera uma página `dist/<id>/index.html` para cada evento, o `dist/painel/index.html` e um
+`dist/404.html` de reserva.
 
 ## Rodar localmente
 
@@ -36,6 +37,32 @@ Outros comandos:
   a si mesmo, nenhum evento sem sorteio). Não mostra os pares. O deploy é bloqueado se falhar.
 - `pnpm test`: testes.
 - `pnpm lint`: lint.
+
+## Quem já abriu
+
+Quando alguém vê o próprio resultado, o site avisa um Cloudflare Worker (pasta `api/`) só com o evento e o
+nome de quem abriu (nunca quem tirou). O Worker guarda isso num KV (`ABERTURAS`): primeira vez, última vez e
+quantas vezes. O painel do dono mostra, por evento, quem já abriu e quem ainda não:
+https://fltonii.github.io/amigo-secreto/painel/ (não tem link nas páginas públicas; pede a senha do painel,
+que é o `ADMIN_TOKEN` do Worker, e lembra dela no aparelho).
+
+Sem `VITE_API_URL` no build, o site não faz nenhuma chamada e o painel diz que não está configurado.
+
+Publicar o Worker (uma vez, com uma conta Cloudflare):
+
+```sh
+cd api && pnpm install
+npx wrangler kv namespace create ABERTURAS   # cole o id mostrado em api/wrangler.toml
+npx wrangler secret put ADMIN_TOKEN          # a senha do painel
+npx wrangler deploy                          # mostra a URL, ex.: https://amigo-secreto-api.<conta>.workers.dev
+```
+
+Depois coloque essa URL (sem barra no fim) em `VITE_API_URL` no passo `pnpm build` de
+`.github/workflows/deploy.yml` e faça push.
+
+Localmente: `cp api/.dev.vars.example api/.dev.vars`, `cd api && pnpm dev` (Worker em
+http://localhost:8787, KV local) e, na raiz, `cp .env.example .env.local` antes do `pnpm dev`.
+Testes do Worker: `cd api && pnpm test`. O `api/` tem instalação própria; não entra no `pnpm install` da raiz.
 
 ## Criar um evento novo
 

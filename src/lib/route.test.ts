@@ -31,6 +31,13 @@ describe('eventIdFromPath', () => {
     expect(eventIdFromPath('/amigo-secreto/assets/', base)).toBe('assets')
   })
 
+  it('reads the painel like any other id (the app routes it to the dashboard)', () => {
+    expect(eventIdFromPath('/amigo-secreto/painel/', base)).toBe('painel')
+    expect(eventIdFromPath('/amigo-secreto/painel', base)).toBe('painel')
+    expect(eventIdFromPath('/amigo-secreto/painel/index.html', base)).toBe('painel')
+    expect(eventIdFromPath('/amigo-secreto/painel/extra', base)).toBeNull()
+  })
+
   it.each([
     '/',
     '/index.html',
