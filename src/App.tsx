@@ -26,12 +26,12 @@ export default function App() {
   const event = eventId ? findEvent(eventId) : undefined
   const pairs = event ? pairsFor(event.id) : null
 
-  const title = !eventId ? SITE_NAME : event ? `${SITE_NAME}: ${event.name}` : `Evento não encontrado · ${SITE_NAME}`
+  const title = eventId === '' ? SITE_NAME : event ? `${SITE_NAME}: ${event.name}` : `Evento não encontrado · ${SITE_NAME}`
   useEffect(() => {
     document.title = title
   }, [title])
 
-  if (!eventId) return <EventList />
+  if (eventId === '') return <EventList />
   if (!event) return <NotFound message="Não encontramos esse evento. Confira o link ou escolha na lista." />
   if (!pairs) return <NotFound message="O sorteio deste evento ainda não foi feito." />
   return <EventPage event={event} pairs={pairs} />

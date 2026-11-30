@@ -20,4 +20,31 @@ describe('eventIdFromPath', () => {
     expect(eventIdFromPath('/', '/')).toBe('')
     expect(eventIdFromPath('/familia-tonial-2026/', '/')).toBe('familia-tonial-2026')
   })
+
+  it('uses only the pathname, so query strings and hashes do not affect routing', () => {
+    const url = new URL('https://example.com/amigo-secreto/familia-tonial-2026/?nome=Ana#lista')
+    expect(eventIdFromPath(url.pathname, base)).toBe('familia-tonial-2026')
+  })
+
+  it('decodes an encoded id and leaves reserved ids for the event lookup', () => {
+    expect(eventIdFromPath('/amigo-secreto/%66amilia-tonial-2026/', base)).toBe('familia-tonial-2026')
+    expect(eventIdFromPath('/amigo-secreto/assets/', base)).toBe('assets')
+  })
+
+  it.each([
+    '/',
+    '/index.html',
+    '/amigo-secreto-extra/',
+    '/amigo-secreto//',
+    '/amigo-secreto/index.html/',
+    '/amigo-secreto/index.html/index.html',
+    '/amigo-secreto/index.html/familia-tonial-2026',
+    '/amigo-secreto/familia-tonial-2026/extra',
+    '/amigo-secreto/familia-tonial-2026//',
+    '/amigo-secreto/FAMILIA-TONIAL-2026/',
+    '/amigo-secreto/familia-tonial-2026%2Fextra/',
+    '/amigo-secreto/%/',
+  ])('rejects malformed or unrelated paths: %s', (pathname) => {
+    expect(eventIdFromPath(pathname, base)).toBeNull()
+  })
 })
