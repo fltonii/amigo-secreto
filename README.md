@@ -46,6 +46,11 @@ quantas vezes. O painel do dono mostra, por evento, quem já abriu e quem ainda 
 https://fltonii.github.io/amigo-secreto/painel/ (não tem link nas páginas públicas; pede a senha do painel,
 que é o `ADMIN_TOKEN` do Worker, e lembra dela no aparelho).
 
+Cada celular/navegador ganha um id aleatório (`amigo-secreto:dispositivo` no localStorage, que "Não sou X" não
+apaga), e a primeira pessoa confirmada nele em cada evento vira a dona do aparelho. Se outra pessoa for aberta no
+mesmo aparelho, o painel mostra isso em "Olharam o resultado de outras pessoas 👀" (e "visto no celular de …" ao
+lado do nome) e não conta como essa pessoa ter aberto o próprio resultado.
+
 Sem `VITE_API_URL` no build, o site não faz nenhuma chamada e o painel diz que não está configurado.
 
 Publicar o Worker (uma vez, com uma conta Cloudflare):

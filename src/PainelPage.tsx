@@ -11,7 +11,8 @@ import {
   loadToken,
   saveToken,
   SenhaIncorreta,
-  type Abertura,
+  type Aberta,
+  type DadosEvento,
 } from '@/lib/painel'
 
 const pageClass = 'mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8'
@@ -34,7 +35,7 @@ export default function PainelPage() {
 
 type Estado =
   | { name: 'carregando' }
-  | { name: 'pronto'; dados: Record<string, Abertura[]>; quando: Date }
+  | { name: 'pronto'; dados: Record<string, DadosEvento>; quando: Date }
   | { name: 'erro'; mensagem: string }
 
 type Resultado = Estado | 'senha-incorreta'
@@ -130,7 +131,7 @@ function Painel({ apiUrl }: { apiUrl: string }) {
         <>
           <p className="text-base text-muted-foreground">Atualizado às {formatarHora(estado.quando)}.</p>
           {EVENTS.map((event) => (
-            <EventoCard key={event.id} event={event} aberturas={estado.dados[event.id] ?? []} />
+            <EventoCard key={event.id} event={event} dados={estado.dados[event.id] ?? SEM_DADOS} />
           ))}
         </>
       )}
@@ -171,8 +172,10 @@ function Login({ error, onSubmit }: { error: string | null; onSubmit: (token: st
   )
 }
 
-function EventoCard({ event, aberturas }: { event: EventDef; aberturas: Abertura[] }) {
-  const { abriram, faltam, desconhecidos } = agrupar(event.participants, aberturas)
+const SEM_DADOS: DadosEvento = { aberturas: [], dispositivos: {} }
+
+function EventoCard({ event, dados }: { event: EventDef; dados: DadosEvento }) {
+  const { abriram, faltam, olharam, desconhecidos } = agrupar(event.participants, dados)
   const total = event.participants.length
   return (
     <Card className="gap-5 border-2 px-5 py-5">
@@ -201,14 +204,31 @@ function EventoCard({ event, aberturas }: { event: EventDef; aberturas: Abertura
           <p className="text-base text-muted-foreground">Todo mundo já abriu. 🎉</p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {faltam.map((person) => (
-              <li key={person} className="text-lg">
-                {person}
+            {faltam.map(({ pessoa, vistoPor }) => (
+              <li key={pessoa} className="text-lg break-words">
+                {pessoa}
+                {vistoPor.length > 0 && (
+                  <span className="text-base text-muted-foreground"> · visto no celular de {vistoPor.join(', ')}</span>
+                )}
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {olharam.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">
+          <h3 className="text-lg font-semibold">Olharam o resultado de outras pessoas 👀</h3>
+          <ul className="flex flex-col gap-2">
+            {olharam.map(({ dona, abriu }) => (
+              <li key={dona} className="text-lg break-words">
+                <span className="font-medium">{dona}</span> também abriu:{' '}
+                {abriu.map((o) => `${o.pessoa} (${formatarData(o.quando)})`).join(', ')}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {desconhecidos.length > 0 && (
         <section className="flex flex-col gap-2 border-t pt-4">
@@ -224,7 +244,7 @@ function EventoCard({ event, aberturas }: { event: EventDef; aberturas: Abertura
   )
 }
 
-function AberturaItem({ abertura, small = false }: { abertura: Abertura; small?: boolean }) {
+function AberturaItem({ abertura, small = false }: { abertura: Aberta; small?: boolean }) {
   return (
     <li className={small ? 'text-base break-words' : 'flex flex-col text-lg'}>
       <span className={small ? '' : 'font-medium'}>{abertura.pessoa}</span>{' '}
