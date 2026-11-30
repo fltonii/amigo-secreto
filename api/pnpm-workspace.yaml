@@ -1,0 +1,5 @@
+# Instalação separada da raiz: `pnpm install` aqui não mexe no site (nem no lockfile da raiz).
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true

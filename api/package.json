@@ -1,0 +1,18 @@
+{
+  "name": "amigo-secreto-api",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "test": "tsc --noEmit && vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.5",
+    "wrangler": "^4.169.1"
+  }
+}

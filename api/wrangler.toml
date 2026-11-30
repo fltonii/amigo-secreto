@@ -1,0 +1,14 @@
+name = "amigo-secreto-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# Quem abriu o resultado em cada evento: chave `<evento>:<pessoa>`.
+# O id abaixo é um placeholder. Para criar o namespace de verdade:
+#   npx wrangler kv namespace create ABERTURAS
+# e cole aqui o `id` que o comando mostrar.
+[[kv_namespaces]]
+binding = "ABERTURAS"
+id = "00000000000000000000000000000000"
+
+# ADMIN_TOKEN (senha do painel) é um secret: `npx wrangler secret put ADMIN_TOKEN`.
+# No `wrangler dev`, vem de api/.dev.vars (veja .dev.vars.example).

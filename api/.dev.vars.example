@@ -1,0 +1,2 @@
+# Copie para .dev.vars (não vai para o Git) e use no `wrangler dev`.
+ADMIN_TOKEN=dev-token-troque-isto
