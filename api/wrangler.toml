@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 # e cole aqui o `id` que o comando mostrar.
 [[kv_namespaces]]
 binding = "ABERTURAS"
-id = "00000000000000000000000000000000"
+id = "e5f7006ba70846dfaea1845a33677e54"
 
 # ADMIN_TOKEN (senha do painel) é um secret: `npx wrangler secret put ADMIN_TOKEN`.
 # No `wrangler dev`, vem de api/.dev.vars (veja .dev.vars.example).

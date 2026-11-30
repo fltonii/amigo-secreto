@@ -34,7 +34,7 @@ jobs:
         env:
           # URL do Worker de api/ (ex.: https://amigo-secreto-api.<conta>.workers.dev), sem barra no fim.
           # Vazio: o site não registra quem abriu e o painel aparece como "não configurado".
-          VITE_API_URL: ''
+          VITE_API_URL: 'https://amigo-secreto-api.tonialjoao97.workers.dev'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
