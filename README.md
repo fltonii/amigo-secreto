@@ -12,7 +12,8 @@ confirma e vê quem tirou. O site lembra a pessoa em cada celular, separadamente
 Tudo fica em `src/events/`:
 
 - `<id>.ts`: o evento (`id`, `name`, `participants`, `priceLimit`). O `id` vai na URL: só letras
-  minúsculas, números e hífen (ex.: `familia-tonial-2026`). A ordem de `participants` é a ordem na tela.
+  minúsculas, números e hífen (ex.: `familia-tonial-2026`). Não use `assets`: esse nome é reservado
+  para os arquivos do site. A ordem de `participants` é a ordem na tela.
 - `<id>.pairs.generated.ts`: o sorteio desse evento, gerado por `pnpm sortear <id>`. Fica em base64
   só para não ficar legível de cara no código-fonte; não é segredo de verdade. Não edite à mão.
 - `index.ts`: a lista de eventos, na ordem em que aparecem na página inicial.
