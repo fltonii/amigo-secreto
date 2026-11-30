@@ -1,0 +1,4 @@
+// Gerado por `pnpm sortear`. Não edite à mão.
+// Contém o sorteio em base64 (JSON { quem dá: quem recebe }).
+export const PAIRS_B64 =
+  'eyJKb8OjbyBUb25pYWwiOiJMYXJpcyIsIkd1dG8gUm9kZWdoZXJpIjoiR3lhaCIsIkFydGh1ciBGcmFuw6dvc2kiOiJaZXBlIiwiWmVwZSI6Ikpvw6NvIFRvbmlhbCIsIkd1dG8gUXVhZHJhZG8iOiJUYXRpYW5lIE1hdHRvcyIsIkd5YWgiOiJBcnRodXIgRnJhbsOnb3NpIiwiSnVhbml0byI6Ik1hcmlhIEJvcmRpbiIsIkxhcmlzIjoiR2FiaSBTZWJlbiIsIkdhYmkgU2ViZW4iOiJKdWFuaXRvIiwiTWFyaWEgQm9yZGluIjoiR3V0byBRdWFkcmFkbyIsIlRhdGlhbmUgTWF0dG9zIjoiR3V0byBSb2RlZ2hlcmkifQ=='

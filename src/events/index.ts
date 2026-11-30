@@ -1,13 +1,14 @@
 // Registro de eventos: usado pelo site e pelos scripts (sortear, verificar, postbuild).
 // Para um evento novo: crie `src/events/<id>.ts`, importe aqui e acrescente na lista,
 // depois rode `pnpm sortear <id>` (gera `src/events/<id>.pairs.generated.ts`).
+import desamigoSecreto2026 from './desamigo-secreto-2026.ts'
 import familiaTonial2026 from './familia-tonial-2026.ts'
 import type { EventDef } from './types.ts'
 
 export type { EventDef }
 
 /** Na ordem em que aparecem na página inicial. */
-export const EVENTS: readonly EventDef[] = [familiaTonial2026]
+export const EVENTS: readonly EventDef[] = [familiaTonial2026, desamigoSecreto2026]
 
 export const PAIRS_SUFFIX = '.pairs.generated.ts'
 
