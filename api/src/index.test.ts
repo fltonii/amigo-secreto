@@ -40,6 +40,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const semDispositivo = { dispositivos: [], porDispositivo: {} }
+
 const call = (path: string, init?: RequestInit) => worker.fetch(new Request(`${API}${path}`, init), env)
 
 const abrir = (body: unknown, headers: Record<string, string> = {}) =>
@@ -74,6 +76,59 @@ describe('POST /abriu', () => {
     })
   })
 
+  it('creates the device key once and never overwrites its owner', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'))
+    expect((await abrir({ evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'aparelho-1' })).status).toBe(204)
+    expect(JSON.parse(store.get('familia-2026|dispositivo:aparelho-1')!)).toEqual({
+      dona: 'Ana',
+      primeira: '2026-12-01T10:00:00.000Z',
+    })
+    expect(JSON.parse(store.get('familia-2026:Ana')!)).toEqual({
+      primeira: '2026-12-01T10:00:00.000Z',
+      ultima: '2026-12-01T10:00:00.000Z',
+      vezes: 1,
+      dispositivos: { 'aparelho-1': { primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-01T10:00:00.000Z', vezes: 1 } },
+    })
+
+    vi.setSystemTime(new Date('2026-12-01T10:05:00.000Z'))
+    expect((await abrir({ evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'aparelho-1' })).status).toBe(204)
+    vi.setSystemTime(new Date('2026-12-01T10:10:00.000Z'))
+    expect((await abrir({ evento: 'familia-2026', pessoa: 'Bia', dispositivo: 'aparelho-1' })).status).toBe(204)
+
+    expect(JSON.parse(store.get('familia-2026|dispositivo:aparelho-1')!)).toEqual({
+      dona: 'Ana',
+      primeira: '2026-12-01T10:00:00.000Z',
+    })
+    expect(JSON.parse(store.get('familia-2026:Ana')!).dispositivos).toEqual({
+      'aparelho-1': { primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-01T10:05:00.000Z', vezes: 2 },
+    })
+    expect(JSON.parse(store.get('familia-2026:Bia')!)).toEqual({
+      primeira: '2026-12-01T10:10:00.000Z',
+      ultima: '2026-12-01T10:10:00.000Z',
+      vezes: 1,
+      dispositivos: { 'aparelho-1': { primeira: '2026-12-01T10:10:00.000Z', ultima: '2026-12-01T10:10:00.000Z', vezes: 1 } },
+    })
+  })
+
+  it('keeps device ownership per event and adds devices to old records', async () => {
+    store.set('familia-2026:Ana', JSON.stringify({ primeira: '2026-11-30T08:00:00.000Z', ultima: '2026-11-30T08:00:00.000Z', vezes: 3 }))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'))
+    await abrir({ evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'aparelho-1' })
+    await abrir({ evento: 'outro-2026', pessoa: 'Bia', dispositivo: 'aparelho-1' })
+    await abrir({ evento: 'familia-2026', pessoa: 'Caio' })
+    expect(JSON.parse(store.get('familia-2026:Ana')!)).toEqual({
+      primeira: '2026-11-30T08:00:00.000Z',
+      ultima: '2026-12-01T10:00:00.000Z',
+      vezes: 4,
+      dispositivos: { 'aparelho-1': { primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-01T10:00:00.000Z', vezes: 1 } },
+    })
+    expect(JSON.parse(store.get('familia-2026|dispositivo:aparelho-1')!).dona).toBe('Ana')
+    expect(JSON.parse(store.get('outro-2026|dispositivo:aparelho-1')!).dona).toBe('Bia')
+    expect(JSON.parse(store.get('familia-2026:Caio')!)).not.toHaveProperty('dispositivos')
+  })
+
   it('accepts accents and spaces in names', async () => {
     expect((await abrir({ evento: 'familia-2026', pessoa: 'Vó Antônia' })).status).toBe(204)
     expect(store.has('familia-2026:Vó Antônia')).toBe(true)
@@ -95,13 +150,19 @@ describe('POST /abriu', () => {
     ['pessoa longer than 80', { evento: 'familia-2026', pessoa: 'a'.repeat(81) }],
     ['pessoa with newline', { evento: 'familia-2026', pessoa: 'Ana\nBia' }],
     ['pessoa with NUL', { evento: 'familia-2026', pessoa: 'Ana\u0000' }],
+    ['numeric dispositivo', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: 42 }],
+    ['null dispositivo', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: null }],
+    ['empty dispositivo', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: '' }],
+    ['dispositivo longer than 64', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'a'.repeat(65) }],
+    ['dispositivo with colon', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'a:b' }],
+    ['dispositivo with space', { evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'a b' }],
   ])('rejects %s with 400', async (_label, body) => {
     expect((await abrir(body)).status).toBe(400)
     expect(store.size).toBe(0)
   })
 
   it('accepts the limits exactly', async () => {
-    expect((await abrir({ evento: 'a'.repeat(64), pessoa: 'b'.repeat(80) })).status).toBe(204)
+    expect((await abrir({ evento: 'a'.repeat(64), pessoa: 'b'.repeat(80), dispositivo: 'C-9'.repeat(21) + 'x' })).status).toBe(204)
   })
 
   it('rejects bodies over 1 KB with 413 and stores nothing', async () => {
@@ -152,16 +213,62 @@ describe('GET /aberturas', () => {
     expect(await res.json()).toEqual({
       evento: 'familia-2026',
       aberturas: [
-        { pessoa: 'Bia', primeira: '2026-12-01T09:00:00.000Z', ultima: '2026-12-04T09:00:00.000Z', vezes: 2 },
-        { pessoa: 'Ana', primeira: '2026-12-02T09:00:00.000Z', ultima: '2026-12-02T09:00:00.000Z', vezes: 1 },
-        { pessoa: 'Caio', primeira: '2026-12-03T09:00:00.000Z', ultima: '2026-12-03T09:00:00.000Z', vezes: 1 },
-        { pessoa: 'Duda', primeira: '2026-12-05T09:00:00.000Z', ultima: '2026-12-05T09:00:00.000Z', vezes: 1 },
+        { pessoa: 'Bia', primeira: '2026-12-01T09:00:00.000Z', ultima: '2026-12-04T09:00:00.000Z', vezes: 2, ...semDispositivo },
+        { pessoa: 'Ana', primeira: '2026-12-02T09:00:00.000Z', ultima: '2026-12-02T09:00:00.000Z', vezes: 1, ...semDispositivo },
+        { pessoa: 'Caio', primeira: '2026-12-03T09:00:00.000Z', ultima: '2026-12-03T09:00:00.000Z', vezes: 1, ...semDispositivo },
+        { pessoa: 'Duda', primeira: '2026-12-05T09:00:00.000Z', ultima: '2026-12-05T09:00:00.000Z', vezes: 1, ...semDispositivo },
       ],
+      dispositivos: {},
     })
   })
 
   it('returns an empty list for an event nobody opened', async () => {
-    expect(await (await listar('ninguem-2026')).json()).toEqual({ evento: 'ninguem-2026', aberturas: [] })
+    expect(await (await listar('ninguem-2026')).json()).toEqual({ evento: 'ninguem-2026', aberturas: [], dispositivos: {} })
+  })
+
+  it('lists people with their devices, the device owners, and tolerates records without devices', async () => {
+    // Registro gravado pela versão anterior, sem `dispositivos`.
+    store.set('familia-2026:Caio', JSON.stringify({ primeira: '2026-11-30T08:00:00.000Z', ultima: '2026-11-30T08:00:00.000Z', vezes: 1 }))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'))
+    await abrir({ evento: 'familia-2026', pessoa: 'Ana', dispositivo: 'cel-ana' })
+    vi.setSystemTime(new Date('2026-12-01T10:05:00.000Z'))
+    await abrir({ evento: 'familia-2026', pessoa: 'Bia', dispositivo: 'cel-ana' })
+    vi.setSystemTime(new Date('2026-12-01T11:00:00.000Z'))
+    await abrir({ evento: 'familia-2026', pessoa: 'Bia', dispositivo: 'cel-bia' })
+    await abrir({ evento: 'outro-2026', pessoa: 'Ana', dispositivo: 'cel-x' })
+
+    expect(await (await listar('familia-2026')).json()).toEqual({
+      evento: 'familia-2026',
+      aberturas: [
+        { pessoa: 'Caio', primeira: '2026-11-30T08:00:00.000Z', ultima: '2026-11-30T08:00:00.000Z', vezes: 1, ...semDispositivo },
+        {
+          pessoa: 'Ana',
+          primeira: '2026-12-01T10:00:00.000Z',
+          ultima: '2026-12-01T10:00:00.000Z',
+          vezes: 1,
+          dispositivos: ['cel-ana'],
+          porDispositivo: {
+            'cel-ana': { primeira: '2026-12-01T10:00:00.000Z', ultima: '2026-12-01T10:00:00.000Z', vezes: 1 },
+          },
+        },
+        {
+          pessoa: 'Bia',
+          primeira: '2026-12-01T10:05:00.000Z',
+          ultima: '2026-12-01T11:00:00.000Z',
+          vezes: 2,
+          dispositivos: ['cel-ana', 'cel-bia'],
+          porDispositivo: {
+            'cel-ana': { primeira: '2026-12-01T10:05:00.000Z', ultima: '2026-12-01T10:05:00.000Z', vezes: 1 },
+            'cel-bia': { primeira: '2026-12-01T11:00:00.000Z', ultima: '2026-12-01T11:00:00.000Z', vezes: 1 },
+          },
+        },
+      ],
+      dispositivos: {
+        'cel-ana': { dona: 'Ana', primeira: '2026-12-01T10:00:00.000Z' },
+        'cel-bia': { dona: 'Bia', primeira: '2026-12-01T11:00:00.000Z' },
+      },
+    })
   })
 })
 
