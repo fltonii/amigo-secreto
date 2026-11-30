@@ -16,7 +16,7 @@ const event: EventDef = {
     'Maria Bordin',
     'Tatiane Mattos',
   ],
-  priceLimit: 'até R$ 100 (ou 18 €)',
+  priceLimit: 'de R$ 100 a R$ 200',
 }
 
 export default event
