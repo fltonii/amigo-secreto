@@ -114,12 +114,14 @@ function EventPage({ event, pairs }: { event: EventDef; pairs: Pairs }) {
 
   return (
     <main ref={mainRef} className={pageClass}>
-      <a
-        href={BASE}
-        className="-my-2 inline-flex min-h-11 items-center self-start text-base text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        ← Todos os eventos
-      </a>
+      {(screen.name === 'welcome' || (listVisible && !remembered)) && (
+        <a
+          href={BASE}
+          className="-my-2 inline-flex min-h-14 items-center self-start text-lg text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          ← Todos os eventos
+        </a>
+      )}
 
       {screen.name === 'welcome' && (
         <WelcomeScreen
