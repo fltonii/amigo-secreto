@@ -43,6 +43,26 @@ describe('storage', () => {
     store.set('amigo-secreto:pessoa', 'Ana')
     savePerson(family.id, 'Bia')
     expect(loadPerson(family)).toBe('Bia')
+    expect(store.has('amigo-secreto:pessoa')).toBe(false)
+    clearPerson(family.id)
+    expect(loadPerson(family)).toBeNull()
+  })
+
+  it('migrates when the per-event key is empty', () => {
+    store.set('amigo-secreto:pessoa', 'Ana')
+    store.set('amigo-secreto:familia-tonial-2026:pessoa', '')
+    expect(loadPerson(family)).toBe('Ana')
+    expect(store.has('amigo-secreto:pessoa')).toBe(false)
+  })
+
+  it('overwrites or clears only the selected event', () => {
+    savePerson(family.id, 'Ana')
+    savePerson(other.id, 'Caio')
+    savePerson(family.id, 'Bia')
+    expect(loadPerson(family)).toBe('Bia')
+    expect(loadPerson(other)).toBe('Caio')
+    clearPerson(family.id)
+    expect(loadPerson(other)).toBe('Caio')
   })
 
   it('survives blocked storage', () => {

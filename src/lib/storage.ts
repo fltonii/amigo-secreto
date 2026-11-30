@@ -10,10 +10,10 @@ const LEGACY_EVENT_ID = 'familia-tonial-2026'
 export function loadPerson(event: Pick<EventDef, 'id' | 'participants'>): string | null {
   try {
     const key = keyFor(event.id)
-    if (event.id === LEGACY_EVENT_ID && localStorage.getItem(key) === null) {
+    if (event.id === LEGACY_EVENT_ID) {
       const legacy = localStorage.getItem(LEGACY_KEY)
       if (legacy !== null) {
-        localStorage.setItem(key, legacy)
+        if (!localStorage.getItem(key)) localStorage.setItem(key, legacy)
         localStorage.removeItem(LEGACY_KEY)
       }
     }
