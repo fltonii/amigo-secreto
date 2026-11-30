@@ -11,6 +11,7 @@ export const PAIRS_B64_BY_EVENT: Readonly<Record<string, string>> = Object.fromE
 
 /** null se o sorteio desse evento ainda não foi feito. */
 export function pairsFor(eventId: string): Pairs | null {
+  if (!Object.hasOwn(PAIRS_B64_BY_EVENT, eventId)) return null
   const b64 = PAIRS_B64_BY_EVENT[eventId]
   return b64 ? decodePairs(b64) : null
 }
