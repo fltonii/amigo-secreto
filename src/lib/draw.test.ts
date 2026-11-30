@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { PAIRS_B64 } from '../pairs.generated.ts'
-import { PARTICIPANTS } from '../participants.ts'
+import { EVENTS } from '../events/index.ts'
+import { PAIRS_B64_BY_EVENT } from '../events/pairs.ts'
 import { decodePairs, drawPairs, encodePairs, validatePairs } from './draw.ts'
 
 const randomInt = (max: number) => Math.floor(Math.random() * max)
 
 describe('drawPairs', () => {
-  it('always produces a valid derangement', () => {
+  it.each(EVENTS.map((event) => [event.id, event] as const))('always produces a valid derangement for %s', (_, event) => {
     for (let run = 0; run < 500; run++) {
-      expect(validatePairs(PARTICIPANTS, drawPairs(PARTICIPANTS, randomInt))).toEqual([])
+      expect(validatePairs(event.participants, drawPairs(event.participants, randomInt))).toEqual([])
     }
   })
 
@@ -44,7 +44,14 @@ describe('encoding', () => {
     expect(decodePairs(encodePairs(pairs))).toEqual(pairs)
   })
 
-  it('committed draw is valid', () => {
-    expect(validatePairs(PARTICIPANTS, decodePairs(PAIRS_B64))).toEqual([])
+})
+
+describe('committed events', () => {
+  it('every registered event has a draw, and every draw has an event', () => {
+    expect(Object.keys(PAIRS_B64_BY_EVENT).sort()).toEqual(EVENTS.map((event) => event.id).sort())
+  })
+
+  it.each(EVENTS.map((event) => [event.id, event] as const))('committed draw for %s is valid', (id, event) => {
+    expect(validatePairs(event.participants, decodePairs(PAIRS_B64_BY_EVENT[id]))).toEqual([])
   })
 })

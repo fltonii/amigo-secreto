@@ -11,12 +11,68 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { decodePairs } from '@/lib/draw'
+import { EVENTS, findEvent, type EventDef } from '@/events'
+import { pairsFor } from '@/events/pairs'
+import type { Pairs } from '@/lib/draw'
+import { eventIdFromPath } from '@/lib/route'
 import { clearPerson, loadPerson, savePerson } from '@/lib/storage'
-import { PAIRS_B64 } from '@/pairs.generated'
-import { PARTICIPANTS, PRICE_LIMIT } from '@/participants'
 
-const pairs = decodePairs(PAIRS_B64)
+const BASE = import.meta.env.BASE_URL
+const SITE_NAME = 'Amigo Secreto'
+
+// Sem roteador: cada evento tem a própria página em `<base><id>/` (o build gera uma cópia do index.html para cada um).
+export default function App() {
+  const eventId = eventIdFromPath(window.location.pathname, BASE)
+  const event = eventId ? findEvent(eventId) : undefined
+  const pairs = event ? pairsFor(event.id) : null
+
+  const title = !eventId ? SITE_NAME : event ? `${SITE_NAME}: ${event.name}` : `Evento não encontrado · ${SITE_NAME}`
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
+  if (!eventId) return <EventList />
+  if (!event) return <NotFound message="Não encontramos esse evento. Confira o link ou escolha na lista." />
+  if (!pairs) return <NotFound message="O sorteio deste evento ainda não foi feito." />
+  return <EventPage event={event} pairs={pairs} />
+}
+
+const pageClass = 'mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8'
+
+function EventList() {
+  return (
+    <main className={pageClass}>
+      <h1 className="text-[1.75rem] leading-tight font-bold text-primary">{SITE_NAME} 🎁</h1>
+      <p className="text-lg leading-relaxed">Escolha o seu evento:</p>
+      <ul className="flex flex-col gap-3">
+        {EVENTS.map((event) => (
+          <li key={event.id}>
+            <Button
+              asChild
+              variant="outline"
+              size="xl"
+              className="min-h-16 justify-start border-2 bg-card text-left font-medium shadow-sm hover:border-primary/40 hover:bg-accent"
+            >
+              <a href={`${BASE}${event.id}/`}>{event.name}</a>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  )
+}
+
+function NotFound({ message }: { message: string }) {
+  return (
+    <main className={pageClass}>
+      <h1 className="text-[1.75rem] leading-tight font-bold text-primary">Evento não encontrado 😕</h1>
+      <p className="text-lg leading-relaxed">{message}</p>
+      <Button asChild size="xl">
+        <a href={BASE}>Ver todos os eventos</a>
+      </Button>
+    </main>
+  )
+}
 
 // choose → confirm → reveal; "welcome" é a tela inicial de quem já se identificou antes.
 type Screen =
@@ -25,14 +81,12 @@ type Screen =
   | { name: 'confirm'; person: string }
   | { name: 'reveal'; person: string }
 
-function initialScreen(): Screen {
-  const person = loadPerson()
-  return person ? { name: 'welcome', person } : { name: 'choose' }
-}
-
-export default function App() {
-  const [screen, setScreen] = useState<Screen>(initialScreen)
-  const [remembered, setRemembered] = useState(loadPerson)
+function EventPage({ event, pairs }: { event: EventDef; pairs: Pairs }) {
+  const [screen, setScreen] = useState<Screen>(() => {
+    const person = loadPerson(event)
+    return person ? { name: 'welcome', person } : { name: 'choose' }
+  })
+  const [remembered, setRemembered] = useState(() => loadPerson(event))
   const mainRef = useRef<HTMLElement>(null)
   const pickedButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -47,21 +101,29 @@ export default function App() {
   const goHome = () => setScreen(remembered ? { name: 'welcome', person: remembered } : { name: 'choose' })
 
   const confirm = (person: string) => {
-    savePerson(person)
+    savePerson(event.id, person)
     setRemembered(person)
     setScreen({ name: 'reveal', person })
   }
 
   const forget = () => {
-    clearPerson()
+    clearPerson(event.id)
     setRemembered(null)
     setScreen({ name: 'choose' })
   }
 
   return (
-    <main ref={mainRef} className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8">
+    <main ref={mainRef} className={pageClass}>
+      <a
+        href={BASE}
+        className="-my-2 inline-flex min-h-11 items-center self-start text-base text-muted-foreground underline underline-offset-4 hover:text-primary focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        ← Todos os eventos
+      </a>
+
       {screen.name === 'welcome' && (
         <WelcomeScreen
+          event={event}
           person={screen.person}
           onReveal={() => setScreen({ name: 'reveal', person: screen.person })}
           onChooseOther={() => setScreen({ name: 'choose' })}
@@ -71,6 +133,7 @@ export default function App() {
 
       {listVisible && (
         <ChooseScreen
+          event={event}
           onPick={(person, button) => {
             pickedButtonRef.current = button
             setScreen({ name: 'confirm', person })
@@ -80,7 +143,13 @@ export default function App() {
       )}
 
       {screen.name === 'reveal' && (
-        <RevealScreen key={screen.person} person={screen.person} drawn={pairs[screen.person]} onDone={goHome} />
+        <RevealScreen
+          key={screen.person}
+          event={event}
+          person={screen.person}
+          drawn={pairs[screen.person]}
+          onDone={goHome}
+        />
       )}
 
       <ConfirmDialog
@@ -97,31 +166,34 @@ export default function App() {
   )
 }
 
-function Title() {
+function Title({ event }: { event: EventDef }) {
   return (
-    <h1 tabIndex={-1} className="text-[1.75rem] leading-tight font-bold text-primary outline-none">
-      Amigo Secreto da Família 🎁
+    <h1 tabIndex={-1} className="flex flex-col gap-1 outline-none">
+      <span className="text-lg font-semibold text-muted-foreground">{SITE_NAME} 🎁</span>
+      <span className="text-[1.75rem] leading-tight font-bold text-primary">{event.name}</span>
     </h1>
   )
 }
 
-function PriceCard() {
+function PriceCard({ event }: { event: EventDef }) {
   return (
     <Card className="flex-row items-center gap-3 border-secondary-foreground/20 bg-secondary px-5 py-4 text-secondary-foreground shadow-none">
       <span aria-hidden className="text-2xl">
         🎄
       </span>
       <p className="text-lg">
-        Valor do presente: <strong className="font-semibold">{PRICE_LIMIT}</strong>
+        Valor do presente: <strong className="font-semibold">{event.priceLimit}</strong>
       </p>
     </Card>
   )
 }
 
 function ChooseScreen({
+  event,
   onPick,
   onBack,
 }: {
+  event: EventDef
   onPick: (person: string, button: HTMLButtonElement) => void
   onBack?: () => void
 }) {
@@ -133,12 +205,12 @@ function ChooseScreen({
             ← Voltar
           </Button>
         )}
-        <Title />
+        <Title event={event} />
         <p className="text-lg leading-relaxed">
           Toque no seu nome na lista abaixo para descobrir quem você tirou. Cada pessoa só deve ver o próprio amigo
           secreto.
         </p>
-        <PriceCard />
+        <PriceCard event={event} />
       </header>
 
       <section aria-labelledby="lista-nomes" className="flex flex-col gap-3">
@@ -146,13 +218,13 @@ function ChooseScreen({
           Qual é o seu nome?
         </h2>
         <ul className="flex flex-col gap-3">
-          {PARTICIPANTS.map((person) => (
+          {event.participants.map((person) => (
             <li key={person}>
               <Button
                 variant="outline"
                 size="xl"
                 className="min-h-16 justify-start border-2 bg-card text-left font-medium shadow-sm hover:border-primary/40 hover:bg-accent"
-                onClick={(event) => onPick(person, event.currentTarget)}
+                onClick={(e) => onPick(person, e.currentTarget)}
               >
                 {person}
               </Button>
@@ -211,11 +283,13 @@ function ConfirmDialog({
 }
 
 function WelcomeScreen({
+  event,
   person,
   onReveal,
   onChooseOther,
   onForget,
 }: {
+  event: EventDef
   person: string
   onReveal: () => void
   onChooseOther: () => void
@@ -223,7 +297,7 @@ function WelcomeScreen({
 }) {
   return (
     <>
-      <Title />
+      <Title event={event} />
       <section className="flex flex-col gap-4">
         <h2 className="text-[1.75rem] leading-tight font-semibold">Olá, {person}! 👋</h2>
         <p className="text-lg leading-relaxed">Toque no botão abaixo para ver de novo quem você tirou.</p>
@@ -236,7 +310,7 @@ function WelcomeScreen({
           Ver o amigo secreto de outra pessoa
         </Button>
       </div>
-      <PriceCard />
+      <PriceCard event={event} />
       <Button
         variant="link"
         className="h-auto min-h-14 max-w-full self-center whitespace-normal p-2 text-lg text-muted-foreground underline"
@@ -248,10 +322,20 @@ function WelcomeScreen({
   )
 }
 
-function RevealScreen({ person, drawn, onDone }: { person: string; drawn: string; onDone: () => void }) {
+function RevealScreen({
+  event,
+  person,
+  drawn,
+  onDone,
+}: {
+  event: EventDef
+  person: string
+  drawn: string
+  onDone: () => void
+}) {
   return (
     <>
-      <Title />
+      <Title event={event} />
       <p className="text-xl leading-relaxed">
         <strong>{person}</strong>, o seu amigo secreto é:
       </p>
@@ -267,7 +351,7 @@ function RevealScreen({ person, drawn, onDone }: { person: string; drawn: string
       </Card>
 
       <p className="text-center text-xl font-semibold">Não conte para ninguém! 🤫</p>
-      <PriceCard />
+      <PriceCard event={event} />
       <Button size="xl" onClick={onDone}>
         Entendi
       </Button>
